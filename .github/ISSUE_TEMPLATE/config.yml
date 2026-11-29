@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Setup & Qbox Documentation
+    url: https://github.com/MrAshWasTaken-Mods/whip_voice_remade/blob/main/docs/QBOX_SETUP.md
+    about: Check installation, ox_inventory items, external radio wiring, and /voicecheck troubleshooting guides.

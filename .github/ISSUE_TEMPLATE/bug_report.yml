@@ -1,0 +1,69 @@
+name: Bug Report
+description: Report a bug, error, or audio/sync issue in whip_voice_remade
+labels: ['bug', 'needs triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search existing issues first and test on the latest release before submitting.
+        For voice/network connectivity bugs, include your `/voicecheck` output.
+
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: Short description of the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Exact steps to trigger the issue.
+      placeholder: |
+        1. Player uses ...
+        2. Run / call ...
+        3. Observe error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs Actual Behavior
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: livekit_mode
+    attributes:
+      label: LiveKit Mode
+      options:
+        - Built-in LiveKit (no whip_voice_url set)
+        - Self-hosted external LiveKit
+        - LiveKit Cloud
+    validations:
+      required: true
+
+  - type: textarea
+    id: voicecheck_logs
+    attributes:
+      label: /voicecheck & Console Output
+      description: Paste output from /voicecheck, server console, and F8 client console (remove any secrets!).
+      placeholder: |
+        /voicecheck:
+        ...
+
+        F8 / Server Console:
+        ...
+
+  - type: input
+    id: versions
+    attributes:
+      label: Resource & Dependency Versions
+      description: List whip_voice_remade tag/commit, FXServer build, ox_lib, qbx_core, and ox_inventory versions.
+      placeholder: e.g. whip_voice_remade v2.0.0, ox_lib 3.41.0, qbx_core 1.23.0
+    validations:
+      required: true

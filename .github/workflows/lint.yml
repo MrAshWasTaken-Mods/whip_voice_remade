@@ -1,0 +1,127 @@
+name: Lint & Validate
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "**.lua"
+      - "**.js"
+      - "**.mjs"
+      - "**.json"
+      - ".github/workflows/lint.yml"
+  pull_request:
+    paths:
+      - "**.lua"
+      - "**.js"
+      - "**.mjs"
+      - "**.json"
+      - ".github/workflows/lint.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Resource & Syntax Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify JS/MJS syntax
+        run: |
+          node --check server/builtin.js
+          node --check .github/actions/bumpManifestVersion.mjs
+          for f in html/js/*.js; do
+            node --check "$f"
+          done
+          while IFS= read -r -d '' f; do
+            node --check "$f"
+          done < <(find service/voicebot -name '*.mjs' -not -path '*/node_modules/*' -print0)
+
+      - name: Verify JSON, locales, manifest & client/server boundaries
+        run: |
+          python3 - <<'PY'
+          import glob, json, pathlib, re, sys
+
+          root = pathlib.Path('.')
+          locales = json.loads((root / 'locales/en.json').read_text(encoding='utf-8'))
+          json.loads((root / '.luarc.json').read_text(encoding='utf-8'))
+
+          missing_locales = []
+          client_only = {'PlayerPedId', 'SendNUIMessage', 'RegisterNUICallback', 'LocalPlayer', 'TriggerServerEvent', 'RegisterKeyMapping'}
+          server_only = {'GetPlayerIdentifiers', 'GetPlayerEndpoint', 'PerformHttpRequest', 'DropPlayer', 'GetPlayerRoutingBucket', 'TriggerClientEvent'}
+
+          def strip_lua_comments(s):
+              s = re.sub(r'--\[\[.*?\]\]', '', s, flags=re.S)
+              return re.sub(r'--[^\n]*', '', s)
+
+          for p in sorted(root.rglob('*.lua')):
+              rel = p.relative_to(root).as_posix()
+              text = p.read_text(encoding='utf-8')
+              if rel != 'fxmanifest.lua' and 'Original codebase from whip_voice' not in text[:400]:
+                  sys.exit(f'Missing origin/license header in {rel}')
+              for m in re.finditer(r"""locale\(\s*['"]([a-zA-Z0-9_]+)['"]""", text):
+                  if m.group(1) not in locales:
+                      missing_locales.append((rel, m.group(1)))
+              code_only = strip_lua_comments(text)
+              ids = set(re.findall(r'\b([A-Za-z_]\w*)\b', code_only))
+              if rel.startswith('server/') and (ids & client_only):
+                  sys.exit(f'Client-only API in server file {rel}: {ids & client_only}')
+              if rel.startswith('client/') and (ids & server_only):
+                  sys.exit(f'Server-only API in client file {rel}: {ids & server_only}')
+
+          if missing_locales:
+              sys.exit(f'Missing locale keys: {missing_locales}')
+
+          manifest = (root / 'fxmanifest.lua').read_text(encoding='utf-8')
+          files_block = manifest.split('files {')[1]
+          if "'server/" in files_block:
+              sys.exit('Server Lua path exposed inside fxmanifest files{}')
+
+          for pat in re.findall(r"'([^']+\.(?:lua|js|json|html))'", manifest):
+              if pat.startswith('@'):
+                  continue
+              if '*' in pat:
+                  if not glob.glob(pat):
+                      sys.exit(f'Empty glob in fxmanifest.lua: {pat}')
+              elif not (root / pat).exists():
+                  sys.exit(f'Missing file referenced by fxmanifest.lua: {pat}')
+
+          print('All resource structure, locale, JS, and security boundary checks passed.')
+          PY
+
+  lua-lint:
+    name: FiveM Lua Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Lint Lua
+        uses: iLLeniumStudios/fivem-lua-lint-action@v2
+        with:
+          capture: "junit.xml"
+          args: "-t --formatter JUnit"
+          extra_libs: ox_lib+qbox
+
+      - name: Generate Lint Report
+        if: always()
+        uses: mikepenz/action-junit-report@v4
+        with:
+          report_paths: "**/junit.xml"
+          check_name: Lua Linting Report
+          annotate_only: true
+          job_summary: true
+          fail_on_failure: false
+          require_tests: false
