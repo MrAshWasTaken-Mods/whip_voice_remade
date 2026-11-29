@@ -1,0 +1,10 @@
+/.githooks/__pycache__
+
+# Runtime downloads, LiveKit/VoiceBot binaries, and logs (never shipped or committed)
+bin/
+node_modules/
+*.log
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
