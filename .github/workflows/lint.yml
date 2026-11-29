@@ -117,7 +117,7 @@ jobs:
 
       - name: Generate Lint Report
         if: always()
-        uses: mikepenz/action-junit-report@v4
+        uses: mikepenz/action-junit-report@v6
         with:
           report_paths: "**/junit.xml"
           check_name: Lua Linting Report
